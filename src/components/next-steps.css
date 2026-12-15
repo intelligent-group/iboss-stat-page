@@ -1,0 +1,58 @@
+.steps-workspace { display:grid; gap:18px; line-height:1.5; margin:20px 0; color:var(--ink); min-width:0; }
+.steps-toolbar, .steps-switch, .steps-toolbar label, .step-group header, .step-group h2, .step-empty, .manual-result { display:flex; align-items:center; gap:10px; }
+.steps-toolbar { flex-wrap:wrap; font-size:14px; }
+.steps-switch { background:#e9eef1; padding:4px; border-radius:9px; gap:3px; margin-right:auto; }
+.steps-switch button { color:#4b606f; padding:8px 13px; border-radius:6px; font-weight:550; }
+.steps-switch button[aria-pressed=true] { color:#115a44; background:white; box-shadow:0 1px 3px #1a43351a; }
+.steps-switch span { margin-left:4px; font-variant-numeric:tabular-nums; }
+.steps-toolbar label, .steps-toolbar select { border:1px solid #d6e0e4; border-radius:7px; background:white; min-height:42px; padding:0 12px; color:#425968; font:inherit; }
+.steps-toolbar input { padding:0; background:transparent; width:100%; min-width:0; border:0; outline:none; font:inherit; }
+.steps-toolbar label:focus-within, .steps-workspace button:focus-visible { outline:2px solid #008155; }
+.step-group header { padding:20px 22px; justify-content:space-between; flex-wrap:wrap; }
+.step-group h2 { font-size:17px; letter-spacing:-.02em; color:#193541; margin:0 0 5px; }
+.step-group h2 svg { color:#167a58; flex-shrink:0; }
+.step-group header p, .step-group small { color:#536774; font-size:13px; margin:0; }
+.step-group small { display:block; font-size:12px; margin-top:4px; }
+.step-row { display:grid; grid-template-columns:minmax(150px,1fr) minmax(200px,2.05fr) minmax(150px,.8fr); align-items:start; gap:22px; padding:18px 22px; border-top:1px solid var(--line); font-size:14px; overflow-wrap:anywhere; }
+.step-row:hover { background:#f9fbfa; }
+.step-row p { font:inherit; margin:0; color:#223d4b; }
+.step-client button, .step-client strong { font-weight:650; color:#1f3540; text-align:left; }
+.step-client button:hover { color:#076242; text-decoration:underline; }
+.step-client svg { display:inline; vertical-align:middle; color:#117e5a; }
+.step-state span { display:inline-block; font-size:12px; font-weight:600; padding:4px 9px; color:#375373; background:#eaf2f9; border-radius:6px; }
+.step-state [data-status="Pending verification"], .step-state [data-status="Needs follow-up"] { background:#fff3de; color:#855010; }
+.step-state [data-status="Needs review"] { background:#ffebe6; color:#963d2e; }
+.step-state [data-status="Meeting scheduled"] { background:#e1f5eb; color:#176845; }
+.step-empty { padding:20px; border-top:1px solid var(--line); font-size:14px; color:#526972; }
+.manual-result { margin:0 0 16px; color:#176647; background:#e6f6ef; font-size:13px; padding:11px 14px; border-radius:7px; }
+.manual-result.warn { background:#fff3de; color:#865010; }
+.manual-result button { margin-left:auto; display:flex; }
+.partner-desk .topbar .manual-refresh { font-size:12px; height:34px; padding:0 12px; color:#146142; border-color:#c6ded2; white-space:nowrap; }
+.rq-focus { display:flex; align-items:center; gap:12px; padding:12px 18px; background:#edfaf4; color:#15573c; }
+.rq-focus button { margin-left:auto; }
+@media (max-width:1050px) {
+  .step-row { grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+  .step-action { grid-column:1/-1; grid-row:2; }
+  .step-state { text-align:right; }
+  .steps-toolbar label { flex:1; }
+  .steps-switch { width:100%; }
+  .steps-switch button { flex:1; }
+  .partner-desk .topbar .avatar, .partner-desk .topbar-right>span { display:none; }
+}
+@media (max-width:800px) {
+  .partner-desk .topbar .breadcrumb { display:none; }
+  .partner-desk .topbar .topbar-right { justify-content:space-between; flex:1; }
+  .step-group header,.step-row { padding:15px; }
+  .steps-switch button { font-size:13px; padding:8px 4px; }
+  .steps-workspace .steps-toolbar label,.steps-workspace .steps-toolbar select { width:100%; flex:1 1 100%; }
+  .step-group h2 { font-size:15px; }
+  .partner-desk .topbar .manual-refresh { padding:0 8px; font-size:11px; }
+}
+@media (max-width:430px) {
+  .step-row { grid-template-columns:1fr; }
+  .step-state { text-align:left; display:flex; align-items:center; flex-wrap:wrap; gap:5px 12px; }
+  .step-state small { margin:0; }
+  .steps-switch span { display:block; margin:0; }
+  .partner-desk .topbar .topbar-right { flex-wrap:wrap; }
+  .partner-desk .topbar { height:auto; min-height:52px; padding-block:8px; }
+}
