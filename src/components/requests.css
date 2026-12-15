@@ -1,0 +1,105 @@
+.rq-workspace {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  --rq-muted: #536774;
+  --rq-green: #067548;
+}
+.rq-workspace .page-heading { flex-wrap: wrap; margin-bottom: 18px; }
+.rq-workspace .button { min-height: 38px; font-size: 14px; text-decoration: none; }
+.rq-workspace .button.primary { color: white; background: var(--rq-green); }
+.rq-workspace .button.primary:hover { background: #035835; }
+.rq-workspace .button.secondary { color: #365363; }
+.rq-workspace :focus-visible { outline: 2px solid var(--rq-green); outline-offset: -2px; }
+.rq-actions, .rq-sync, .rq-sync > *, .rq-toolbar, .rq-description, .rq-api summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rq-sync, .rq-description { justify-content: space-between; color: var(--rq-muted); }
+.rq-sync button { color: var(--rq-green); font-weight: 600; padding: 6px; }
+.rq-sync button:hover, .rq-hint a:hover { text-decoration: underline; }
+.rq-hint, .rq-alert { color: var(--rq-muted); margin-top: 8px; }
+.rq-alert, .rq-api [role="alert"] { padding: 12px; border-radius: 6px; color: #973631; background: #ffefed; }
+.rq-api { margin-top: 14px; }
+.rq-api summary, .rq-line summary { list-style: none; cursor: pointer; }
+.rq-api summary::-webkit-details-marker, .rq-line summary::-webkit-details-marker { display: none; }
+.rq-api summary { padding: 14px 18px; font-weight: 600; }
+.rq-api summary span { margin-left: auto; color: var(--rq-green); font-weight: 500; }
+.rq-api > div { padding: 0 18px 16px; display: grid; gap: 12px; color: var(--rq-muted); }
+.rq-api input, .rq-search, .rq-toolbar select {
+  background: white;
+  border: 1px solid #ced9de;
+  border-radius: 6px;
+  font-size: 14px;
+  height: 38px;
+  padding: 0 10px;
+  min-width: 0;
+  color: var(--ink);
+}
+.rq-api input { width: min(350px, 100%); }
+.rq-stats { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px 0; }
+.rq-stats button { display: flex; flex-direction: column; padding: 17px; background: white; border: 1px solid var(--line); border-radius: 9px; text-align: left; }
+.rq-stats button:hover { border-color: #6ca78d; background: #fbfffc; }
+.rq-stats span { display: flex; align-items: center; gap: 8px; font-weight: 550; }
+.rq-stats svg { color: #51748a; }
+.rq-stats button:nth-child(2) svg { color: var(--rq-green); }
+.rq-stats button:nth-child(3) svg { color: #b0650a; }
+.rq-stats strong { margin-top: auto; padding-top: 8px; font-size: 30px; line-height: 1.3; font-weight: 550; }
+.rq-stats small, .rq-line small, .rq-description, .rq-line dt { font-size: 13px; color: var(--rq-muted); }
+.rq-toolbar { padding: 18px 18px 12px; }
+.rq-tabs { display: flex; background: #ecf1f4; border-radius: 7px; padding: 3px; margin-right: auto; }
+.rq-tabs button { font-weight: 550; border-radius: 5px; padding: 6px 13px; color: var(--rq-muted); }
+.rq-tabs button[aria-pressed=true] { color: var(--rq-green); background: white; box-shadow: 0 1px 4px #1f29331a; }
+.rq-search { display: flex; align-items: center; gap: 8px; color: var(--rq-muted); flex: 1 1 165px; max-width: 320px; }
+.rq-search input { color: var(--ink); background: transparent; flex: 1; min-width: 0; width: 100%; height: 100%; border: 0; }
+.rq-search:focus-within { outline: 2px solid var(--rq-green); }
+.rq-search input:focus-visible { outline: none; }
+.rq-description { padding: 0 18px 15px; gap: 4px 16px; }
+.rq-description [role=status] { font-weight: 600; }
+.rq-grid { display: grid; align-items: center; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) 104px minmax(115px, .72fr) 16px; gap: 16px; }
+.rq-head, .rq-line { border-top: 1px solid var(--line); }
+.rq-head { padding: 10px 18px; background: #f6f9fa; font-size: 13px; font-weight: 550; color: var(--rq-muted); }
+.rq-line summary { padding: 16px 18px; overflow-wrap: anywhere; }
+.rq-line summary:hover, .rq-api summary:hover { background: #f8fbfa; }
+.rq-line .rq-name { font-weight: 600; }
+.rq-line small { display: block; margin-top: 3px; font-weight: 400; }
+.rq-line[open] summary > svg:last-child, .rq-api[open] summary > svg:last-child { transform: rotate(180deg); }
+.rq-line[open] { background: #f6faf8; }
+.rq-line dl, .rq-linked { padding: 2px 18px 18px; overflow-wrap: anywhere; }
+.rq-line dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.rq-line dd { margin: 4px 0 0; font-weight: 500; }
+.rq-linked p + p { margin-top: 6px; }
+.rq-status { padding: 4px 9px; font-size: 13px; font-weight: 550; border-radius: 6px; justify-self: start; color: #556777; background: #edf1f4; }
+.rq-status[data-status="Tenant created"] { color: #146744; background: #e4f6ed; }
+.rq-status[data-status="Pending verification"] { color: #845013; background: #fff3df; }
+.rq-status[data-status="Needs review"] { color: #953c29; background: #ffebe6; }
+@media (max-width: 1120px) {
+  .rq-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rq-toolbar .rq-search { max-width: none; }
+  .rq-toolbar select { flex: 1 1 auto; }
+  .rq-grid { gap: 10px; }
+}
+@media (max-width: 900px) {
+  .rq-head { display: none; }
+  .rq-line summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16px; }
+  .rq-line summary > span:nth-child(2) { grid-column: 1; grid-row: 2; font-size: 13px; }
+  .rq-line summary > span:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; }
+  .rq-line summary > svg { grid-column: 3; grid-row: 1; }
+  .rq-date { text-align: right; color: var(--rq-muted); font-size: 13px; }
+  .rq-stats button { padding: 13px; }
+}
+@media (max-width: 550px) {
+  .rq-tabs, .rq-search, .rq-toolbar select { flex: 1 1 100%; }
+  .rq-tabs button { flex: 1; }
+  .rq-stats { gap: 8px; }
+  .rq-stats span { font-size: 13px; }
+  .rq-stats strong { font-size: 26px; }
+  .rq-line summary { padding: 14px; grid-template-columns: 1fr auto; }
+  .rq-line summary > span:nth-child(4) { grid-column: 1; grid-row: 3; justify-self: start; text-align: left; }
+  .rq-line summary > svg { grid-column: 2; grid-row: 1; }
+  .rq-date { text-align: left; grid-column: 1; grid-row: 4; }
+  .rq-line dl { grid-template-columns: 1fr 1fr; }
+  .rq-api summary { gap: 7px; font-size: 13px; }
+}
