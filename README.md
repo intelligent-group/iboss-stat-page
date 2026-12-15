@@ -10,7 +10,11 @@ Private account data and authorization are handled by the separate application A
 
 Requests and Next steps share the same authenticated response. Only current pending and ambiguous submissions generate verification work. Customer demos, access and rollout follow-ups appear separately. An account with access to both tabs can open an individual response from Next steps.
 
-Administrators can add accounts under **Admin · Access**, choose a role and select views. Generate a one-use setup link and share it privately. New view assignments apply on the next API request. Revocation invalidates sessions and setup links.
+Under **Admin · Access**, select **Add account**, enter the name and email, and choose the role and allowed views. With **Set password now**, enter the same password twice and save. The user can sign in immediately. Choose **Use a one-use setup link** if the user should choose their own password.
+
+For users already listed, select **Set password** on pending accounts or **Reset password** on active accounts. Confirm the email address, enter the new password twice and select **Save password**. This closes the user’s sessions and cancels outstanding links. The user keeps their assigned role and views. Protected administrators use the separate reset link flow.
+
+Share credentials or one-use links privately. The portal does not email them. Access changes take effect on the next API request. Revocation invalidates sessions and setup links.
 
 ## Build
 
