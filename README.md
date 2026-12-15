@@ -2,7 +2,15 @@
 
 This repository contains the browser interface for the iBoss partner workspace. GitHub Pages serves the dashboard from `ops/` at `https://intelligent-group.github.io/iboss-stat-page/`.
 
-Private account data and authorization are handled by the separate application API. No private records, source transcripts, credentials, or server code are bundled in this repository. Each user signs in with their approved email and password. The browser keeps its bearer session only in memory; refreshing the page requires signing in again.
+Private account data and authorization are handled by the separate application API. No private records, source transcripts, credentials, or server code are bundled in this repository. Each user signs in with their approved email and password. The browser keeps its bearer session only in memory. Refreshing the page requires signing in again.
+
+## Workspace
+
+**Refresh now** keeps the current session and filters, rereads the workspace, and checks a connected iBoss account for administrators. The page checks for new saved data every minute. Source timestamps reflect their own checks. Google Sheet and provisioning notice imports run independently each morning.
+
+Requests and Next steps share the same authenticated response. Only current pending and ambiguous submissions generate verification work. Customer demos, access and rollout follow-ups appear separately. An account with access to both tabs can open an individual response from Next steps.
+
+Administrators can add accounts under **Admin · Access**, choose a role and select views. Generate a one-use setup link and share it privately. New view assignments apply on the next API request. Revocation invalidates sessions and setup links.
 
 ## Build
 

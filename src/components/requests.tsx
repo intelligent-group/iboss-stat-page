@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Clock3, Database, FileSpreadsheet, Inbox, KeyRound, Plus, RefreshCw, Search } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock3, Database, FileSpreadsheet, Inbox, KeyRound, Plus, Search } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import "./requests.css";
 
@@ -28,7 +28,7 @@ type Tenant = {
   source: "notice" | "api" | "both";
   requestCount: number;
 };
-type Directory = {
+export type Directory = {
   requests: ClientRequest[];
   tenants: Tenant[];
   checkedAt: string | null;
@@ -110,11 +110,11 @@ function ApiSettings({ api, busy, run }: {
   </details>;
 }
 
-function RequestRow({ item, ownerView }: { item: ClientRequest; ownerView: boolean }) {
+function RequestRow({ item, ownerView, selected }: { item: ClientRequest; ownerView: boolean; selected: boolean }) {
   const note = item.supersededByRow ? "Replaced by response in row " + item.supersededByRow :
     item.supersedesRow ? "Replaces response in row " + item.supersedesRow : "";
   const endpoints = ownerView || /^[\d, +.]+$/.test(item.endpoints) ? item.endpoints : "Estimate pending";
-  return <details className="rq-line">
+  return <details className="rq-line" open={selected || undefined}>
     <summary className="rq-grid">
       <span className="rq-name">{item.company}<small>{item.dealType}</small></span>
       <span>{item.purpose}<small>{item.access}</small></span>
@@ -150,16 +150,19 @@ function TenantRow({ tenant, ownerView, requests }: { tenant: Tenant; ownerView:
   </details>;
 }
 
-export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; isAdmin: boolean }) {
-  const [data, setData] = useState<Directory>();
+export default function Requests({ ownerView, isAdmin, data, refresh, initialRow, onNextSteps }: {
+  ownerView: boolean; isAdmin: boolean; data: Directory;
+  refresh: () => Promise<void>; initialRow?: number | "outstanding"; onNextSteps?: () => void;
+}) {
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(true);
+  const [pending, setPending] = useState(false);
+  const [focus, setFocus] = useState(typeof initialRow === "number" ? initialRow : undefined);
   const [view, setView] = useState<View>("Requests");
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialRow === "outstanding" ? "outstanding" : "");
   const [purpose, setPurpose] = useState("");
   const current = useRef<AbortController | null>(null);
-  const load = useCallback(async (command?: Command) => {
+  const load = useCallback(async (command: Command) => {
     if (current.current) return;
     const controller = new AbortController();
     current.current = controller;
@@ -168,13 +171,13 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
     try {
       const response = await apiFetch(ownerView ? "/api/requests?view=owner" : "/api/requests", {
         signal: controller.signal,
-        ...(command && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command),
       });
-      if (response.status === 403) setData(undefined);
+      if (response.status === 403) await refresh();
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The request check could not be completed.");
       if (!Array.isArray(result.requests) || !Array.isArray(result.tenants)) throw new Error("Unable to read the request list.");
-      if (!controller.signal.aborted) setData(result);
+      if (!controller.signal.aborted) await refresh();
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Unable to load requests.");
     } finally {
@@ -183,9 +186,8 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
         current.current = null;
       }
     }
-  }, [ownerView]);
+  }, [ownerView, refresh]);
   useEffect(() => {
-    void load();
     return () => {
       current.current?.abort();
       current.current = null;
@@ -193,6 +195,7 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
   }, [load]);
 
   function show(next: View, status = "") {
+    setFocus(undefined);
     setView(next);
     setQuery("");
     setFilter(status);
@@ -209,6 +212,7 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
     return terms.every(term => text.includes(term));
   };
   const visibleRequests = requests.filter(item =>
+    (focus === undefined || item.row === focus) &&
     (!filter || (filter === "outstanding" ? ["Pending verification", "Needs review"].includes(item.status) : item.status === filter)) &&
     (!purpose || item.purpose === purpose) && matches([item.company, item.tenantName, item.access, item.purpose, item.dealType, ownerView ? item.tenantId : ""])
   ).sort((a, b) => b.row - a.row);
@@ -230,8 +234,8 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
       </div>
     </div>
     <div className="rq-sync">
-      <span><Clock3 size={15}/>{data?.checkedAt ? "Last checked " + dateText(data.checkedAt, true) : pending ? "Loading requests…" : "Awaiting first check"}</span>
-      <button disabled={pending} onClick={() => void load()}><RefreshCw className={pending ? "spinning" : ""} size={14}/>Reload</button>
+      <span><Clock3 size={15}/>{data?.checkedAt ? "Sheet and notices checked " + dateText(data.checkedAt, true) + " · Daily at 8 AM ET" : pending ? "Loading requests…" : "Awaiting first check"}</span>
+      {onNextSteps && <button onClick={onNextSteps}>Review next steps →</button>}
     </div>
     {data && ownerView && data.canManage && <ApiSettings api={data.api} busy={pending} run={load}/>}
     {isAdmin && !ownerView && <p className="rq-hint">Switch to Private owner view to manage the iBoss API connection.</p>}
@@ -258,12 +262,12 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
           <div className="rq-tabs" role="group" aria-label="Directory">
             {(["Requests", "Tenants"] as const).map(name => <button key={name} onClick={() => show(name)} aria-pressed={name === view}>{name}</button>)}
           </div>
-          <label className="rq-search"><Search size={16}/><input type="search" aria-label={"Search " + view.toLowerCase()} placeholder="Search by company" value={query} onChange={e => setQuery(e.target.value)}/></label>
-          {isRequests && <select aria-label="Purpose" value={purpose} onChange={e => setPurpose(e.target.value)}>
+          <label className="rq-search"><Search size={16}/><input type="search" aria-label={"Search " + view.toLowerCase()} placeholder="Search by company" value={query} onChange={e => { setFocus(undefined); setQuery(e.target.value); }}/></label>
+          {isRequests && <select aria-label="Purpose" value={purpose} onChange={e => { setFocus(undefined); setPurpose(e.target.value); }}>
             <option value="">All purposes</option>
             {[...new Set(requests.map(item => item.purpose).filter(Boolean))].map(name => <option key={name}>{name}</option>)}
           </select>}
-          <select aria-label={isRequests ? "Request status" : "Request link"} value={filter} onChange={e => setFilter(e.target.value)}>
+          <select aria-label={isRequests ? "Request status" : "Request link"} value={filter} onChange={e => { setFocus(undefined); setFilter(e.target.value); }}>
             {isRequests ? <>
               <option value="">All statuses</option>
               <option value="outstanding">Awaiting verification</option>
@@ -275,6 +279,9 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
             </>}
           </select>
         </div>
+        {focus !== undefined && <div className="rq-focus">Request #{focus} from Next steps
+          <button className="text-button" onClick={() => show("Requests")}>Show all requests</button>
+        </div>}
         <div className="rq-description">
           <span role="status">{visible} of {isRequests ? requests.length : tenants.length} {view.toLowerCase()}</span>
           <span>Tenant creation confirms the account exists. Access and device enrollment are separate.</span>
@@ -284,7 +291,7 @@ export default function Requests({ ownerView, isAdmin }: { ownerView: boolean; i
             <span>{isRequests ? "Client" : "Tenant"}</span><span>{isRequests ? "Purpose & access" : "Confirmed by"}</span>
             <span>{isRequests ? "Submitted" : "Created"}</span><span>{isRequests ? "Tenant status" : "Current requests"}</span>
           </div>
-          {isRequests ? visibleRequests.map(item => <RequestRow key={item.row} item={item} ownerView={ownerView}/>) :
+          {isRequests ? visibleRequests.map(item => <RequestRow key={item.row} item={item} selected={focus===item.row} ownerView={ownerView}/>) :
             visibleTenants.map(tenant => <TenantRow key={tenant.id || tenant.name} tenant={tenant} ownerView={ownerView} requests={requests}/>)}
         </> : <div className="table-empty"><Inbox size={24}/><h3>No {view.toLowerCase()} to show</h3>
           {(query || purpose || filter) && <button className="text-button" onClick={() => show(view)}>Clear filters</button>}
