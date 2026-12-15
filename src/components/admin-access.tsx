@@ -55,6 +55,40 @@ const draftFor = (member?: Member): Draft => ({
 });
 const accessState = (member: Member) => member.status === "revoked" ? "revoked" : member.hasPassword ? "active" : "pending";
 const accountStatus = { active: "Active", pending: "Pending password setup", revoked: "Revoked" };
+const canSetPassword = (member: Member) => !member.protected && !member.isAdmin && member.status !== "revoked";
+
+// Read only from the active form. Passwords never enter the account draft,
+// retry identifier, user list, or audit history.
+function readPassword(form: HTMLFormElement) {
+  const first = form.querySelector<HTMLInputElement>("#member-new-password")!;
+  const confirm = form.querySelector<HTMLInputElement>("#member-confirm-password")!;
+  const length = Array.from(first.value).length;
+  const issue = length < 6 || length > 128 ? "Use 6–128 characters." :
+    first.value !== confirm.value ? "Passwords do not match." : "";
+  return { first, confirm, issue };
+}
+
+function PasswordFields({ busy, issue, onEdit }: {
+  busy: boolean;
+  issue: string;
+  onEdit: (form: HTMLFormElement) => void;
+}) {
+  return <div className="admin-password-fields">
+    <div className="admin-form-grid" onInput={event => onEdit(event.currentTarget.closest("form")!)}>
+      <label>New password
+        <input id="member-new-password" type="password" autoComplete="new-password" required disabled={busy}
+          aria-describedby="member-password-help" spellCheck={false}/>
+      </label>
+      <label>Confirm password
+        <input id="member-confirm-password" type="password" autoComplete="new-password" required disabled={busy}
+          aria-describedby="member-password-help" spellCheck={false}/>
+      </label>
+    </div>
+    <p id="member-password-help" aria-live="polite" className={issue ? "password-issue" : ""}>
+      {issue || "Use 6–128 characters. This password works immediately and does not expire. Share it privately."}
+    </p>
+  </div>;
+}
 
 function ViewPicker({ views, disabled, onChange }: {
   views: MemberView[];
@@ -86,6 +120,9 @@ export default function AdminAccess() {
   const [notice, setNotice] = useState("");
   const [accessError, setAccessError] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<Member | null>(null);
+  const [useLink, setUseLink] = useState(false);
+  const [passwordIssue, setPasswordIssue] = useState("");
   const [ownerAcknowledged, setOwnerAcknowledged] = useState(false);
   const [revoke, setRevoke] = useState<Member | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,6 +145,7 @@ export default function AdminAccess() {
     setSetupTarget(null);
     setSetupLink(null);
     setDraft(null);
+    setPasswordTarget(null);
     setRevoke(null);
     setNotice("");
   }, []);
@@ -147,6 +185,9 @@ export default function AdminAccess() {
 
   const resetAction = () => {
     setDraft(null);
+    setPasswordTarget(null);
+    setPasswordIssue("");
+    setUseLink(false);
     setOwnerAcknowledged(false);
     setRevoke(null);
     setError("");
@@ -160,30 +201,50 @@ export default function AdminAccess() {
     resetAction();
     setDraft(draftFor(member));
   };
+  const startPassword = (member: Member) => {
+    if (!canSetPassword(member)) return;
+    resetAction();
+    setPasswordTarget(member);
+  };
+  const passwordEdited = (form: HTMLFormElement) => {
+    const { first, confirm, issue } = readPassword(form);
+    setPasswordIssue(confirm.value || Array.from(first.value).length > 128 ? issue : "");
+  };
   const editing = draft ? (draft.existing ? draft.email : "new") : null;
   useEffect(() => {
     const panel = formRef.current || reviewRef.current;
     panel?.scrollIntoView({ block: "start" });
     if (formRef.current) formRef.current.querySelector<HTMLInputElement>("input:not([disabled])")?.focus({ preventScroll: true });
     else panel?.focus({ preventScroll: true });
-  }, [editing, revoke, setupTarget, setupLink]);
+  }, [editing, revoke, setupTarget, setupLink, passwordTarget]);
 
-  const submit = async (action: "upsert" | "revoke", member: Draft) => {
+  const submit = async (action: "upsert" | "revoke" | "set-password", member: Draft, passwordForm?: HTMLFormElement) => {
     if (busy) return;
+    if (action === "set-password" && (!passwordTarget || !canSetPassword(passwordTarget) || !passwordForm)) return;
+    let password: string | undefined;
+    if (passwordForm) {
+      const { first, confirm, issue } = readPassword(passwordForm);
+      if (issue) {
+        setPasswordIssue(issue);
+        (Array.from(first.value).length < 6 || Array.from(first.value).length > 128 ? first : confirm).focus();
+        return;
+      }
+      password = first.value;
+    }
     const payload = {
       action, email: member.email.trim().toLowerCase(), name: member.name.trim(),
       role: member.role, expectedVersion: member.expectedVersion,
       ...(action === "upsert" ? { views: member.views } : {}),
     };
     const key = JSON.stringify(payload);
-    if (requestId.current?.payload !== key) requestId.current = { payload: key, id: crypto.randomUUID() };
+    if (passwordForm || requestId.current?.payload !== key) requestId.current = { payload: key, id: crypto.randomUUID() };
     setBusy(true);
     setError("");
     setNotice("");
     try {
       const response = await apiFetch("/api/admin/members", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, requestId: requestId.current.id }),
+        body: JSON.stringify({ ...payload, requestId: requestId.current.id, password }),
       });
       const result = await response.json() as { ok?: boolean; error?: string };
       if (response.status === 409) {
@@ -194,12 +255,16 @@ export default function AdminAccess() {
           resetAction();
           throw new Error("This account changed. Reload the list before trying again.");
         }
-        if (action === "upsert") start(current);
+        if (action === "set-password") {
+          resetAction();
+          throw new Error("This account changed. Review its current access and start the password change again.");
+        } else if (action === "upsert") start(current);
         else setRevoke(current.status === "revoked" ? null : current);
         throw new Error("This account changed. Review the latest access settings before saving again.");
       }
       if (!response.ok || !result.ok) {
         if ([401, 403].includes(response.status)) denyAccess(response.status);
+        if (passwordForm) throw new Error("The password could not be saved. Review the account and try again.");
         throw new Error(result.error || "Access could not be saved. Please try again.");
       }
       resetAction();
@@ -213,8 +278,15 @@ export default function AdminAccess() {
         if (!saved || saved.status === "revoked" || saved.role !== member.role || memberViews(saved).join() !== member.views.join()) {
           throw new Error("Saved permissions differ from your selection. Review this account’s access immediately.");
         }
-        setNotice(`Access saved for ${saved.email}. ${saved.hasPassword ? "This person can sign in." : "Create a setup link when you’re ready."}`);
-        if (!saved.hasPassword) setSetupTarget(saved);
+        if (passwordForm) {
+          if (!saved.hasPassword || saved.status !== "active") {
+            throw new Error("Password setup could not be verified. Reload access and check this account before sharing sign-in details.");
+          }
+          setNotice(`${action === "set-password" ? "Password saved" : "Account created"} for ${saved.email}. This person can sign in now.`);
+        } else {
+          setNotice(`Access saved for ${saved.email}. ${saved.hasPassword ? "This person can sign in." : "Choose a password or create a setup link."}`);
+          if (!saved.hasPassword) setSetupTarget(saved);
+        }
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Unable to save access. Retry to check the same request.");
@@ -277,7 +349,7 @@ export default function AdminAccess() {
       <div>
         <div className="eyebrow"><span/>WORKSPACE ADMINISTRATION</div>
         <h1>Users and access</h1>
-        <p>Add accounts, choose who can edit and select which views each person can open.</p>
+        <p>Add accounts, manage passwords and choose which views each person can open.</p>
       </div>
       <div className="admin-heading-actions">
         <button className="button secondary" onClick={() => load()} disabled={loading || busy}>
@@ -299,11 +371,34 @@ export default function AdminAccess() {
       <div className="admin-overview">
         <div className="admin-overview-stat"><Users size={18}/><span><strong>{active}</strong> active account{active === 1 ? "" : "s"}</span></div>
         <div className="admin-overview-stat"><RefreshCw size={17}/><span><strong>{waiting}</strong> awaiting password setup</span></div>
-        <div className="admin-sync-note">Share a one-use setup link privately with each new user. The portal does not send invitation emails.</div>
+        <div className="admin-sync-note">Set a password directly or create a one-use link. The portal does not send invitation emails.</div>
       </div>
+      {passwordTarget && <form key={passwordTarget.email} ref={formRef} className="panel admin-member-form admin-password-form" onSubmit={event => {
+        event.preventDefault();
+        void submit("set-password", draftFor(passwordTarget), event.currentTarget);
+      }}>
+        <div className="section-heading">
+          <div><h2>{passwordTarget.hasPassword ? "Reset password" : "Set password"}</h2>
+            <p>{passwordTarget.name && passwordTarget.name + " · "}<strong>{passwordTarget.email}</strong></p></div>
+          <button type="button" className="icon-button" onClick={resetAction} disabled={busy} aria-label="Close password form"><X size={18}/></button>
+        </div>
+        <div className="admin-form-body">
+          <PasswordFields busy={busy} issue={passwordIssue} onEdit={passwordEdited}/>
+          <div className="admin-review">
+            <LockKeyhole size={16}/>
+            <div><strong>{passwordTarget.hasPassword ? "Saving signs this user out of every session." : "Saving activates this account."}</strong>
+              <p>Previous setup links will stop working. The user’s role and allowed views stay the same.</p>
+            </div>
+          </div>
+          <div className="admin-form-actions">
+            <button type="button" className="button secondary" onClick={resetAction} disabled={busy}>Cancel</button>
+            <button type="submit" className="button primary" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
+          </div>
+        </div>
+      </form>}
       {draft && <form ref={formRef} className="panel admin-member-form" onSubmit={event => {
         event.preventDefault();
-        if (!saveBlocked) void submit("upsert", draft);
+        if (!saveBlocked) void submit("upsert", draft, !draft.existing && !useLink ? event.currentTarget : undefined);
       }}>
         <div className="section-heading">
           <div><h2>{draft.reinstating ? "Reinstate account" : draft.existing ? "Edit account access" : "Add an account"}</h2>
@@ -319,8 +414,20 @@ export default function AdminAccess() {
           </div>
           {duplicate && <p className="admin-duplicate" role="status">
             {duplicate.protected ? "This administrator account is protected." : <>This account already exists. <button type="button" className="text-button" onClick={() => start(duplicate)}>
-              {duplicate.status === "revoked" ? "Review reinstatement" : "Edit existing account"}</button></>}
+              {duplicate.status === "revoked" ? "Review reinstatement" : "Edit existing account"}</button>
+              {canSetPassword(duplicate) && <> · <button type="button" className="text-button" onClick={() => startPassword(duplicate)}>
+                {duplicate.hasPassword ? "Reset password" : "Set password"}</button></>}</>}
           </p>}
+          {!draft.existing && <fieldset className="admin-password-options" disabled={busy}>
+            <legend>Password setup</legend>
+            <div className="admin-password-methods">
+              <label><input type="radio" name="password-setup" checked={!useLink}
+                onChange={() => { setUseLink(false); setPasswordIssue(""); }}/>Set password now</label>
+              <label><input type="radio" name="password-setup" checked={useLink}
+                onChange={() => { setUseLink(true); setPasswordIssue(""); }}/>Use a one-use setup link</label>
+            </div>
+            {!useLink && <PasswordFields busy={busy} issue={passwordIssue} onEdit={passwordEdited}/>}
+          </fieldset>}
           <fieldset className="admin-role-options" disabled={busy}>
             <legend>Access level</legend>
             {(["partner", "owner"] as const).map(role => <label key={role} className={`admin-role-card ${draft.role === role ? "chosen" : ""}`}>
@@ -345,7 +452,8 @@ export default function AdminAccess() {
             <ShieldCheck size={16}/>
             <div><strong>{normalizedEmail || "Enter an email address"} · {draft.role === "partner" ? "Partner" : "Owner"}</strong>
               <p>{draft.reinstating ? "Reinstatement restores sign-in immediately if the account has a password." : draft.existing
-                ? "The new permissions apply on the next request." : "After saving, create a one-use link so this person can set a password."} Only administrators can manage users.</p>
+                ? "The new permissions apply on the next request." : useLink ? "After saving, create a one-use link so this person can set a password."
+                : "This person can sign in with the password you set as soon as you add the account."} Only administrators can manage users.</p>
             </div>
           </div>
           <div className="admin-form-actions">
@@ -376,6 +484,8 @@ export default function AdminAccess() {
         <div>
           <button className="button secondary" disabled={busy} onClick={resetAction}>Cancel</button>
           {!setupTarget.hasPassword && <button className="button secondary" disabled={busy} onClick={() => start()}>Add another</button>}
+          {!setupTarget.hasPassword && canSetPassword(setupTarget) &&
+            <button className="button secondary" disabled={busy} onClick={() => startPassword(setupTarget)}>Set password</button>}
           <button className="button primary" disabled={busy} onClick={generateSetup}>{busy ? "Creating…" : "Create one-use link"}</button>
         </div>
       </section>}
@@ -441,8 +551,11 @@ export default function AdminAccess() {
               <td><div className="admin-row-actions">
                 {member.protected ? <span className="admin-protected"><LockKeyhole size={13}/>Protected</span> :
                   <button className="text-button" onClick={() => start(member)} disabled={busy}>{state === "revoked" ? "Reinstate" : "Edit access"}</button>}
+                {canSetPassword(member) && <button className="text-button member-password-action" onClick={() => startPassword(member)} disabled={busy}>
+                  {member.hasPassword ? "Reset password" : "Set password"}
+                </button>}
                 {state !== "revoked" && <button className="text-button" onClick={() => { resetAction(); setSetupTarget(member); }} disabled={busy}>
-                  {member.hasPassword ? data.currentEmail === member.email ? "Reset my password" : "Reset password" : "Create setup link"}
+                  {member.hasPassword ? data.currentEmail === member.email ? "Reset my password" : "Create reset link" : "Create setup link"}
                 </button>}
                 {!member.protected && state !== "revoked" && <button className="admin-revoke-link" onClick={() => { resetAction(); setRevoke(member); }} disabled={busy}>Revoke</button>}
               </div></td>
@@ -462,7 +575,7 @@ export default function AdminAccess() {
         <section className="panel admin-sign-in">
           <div className="section-heading"><h2><LockKeyhole size={15}/>Share the sign-in link</h2></div>
           <div>
-            <p>Once a person has set a password, share this link for future visits.</p>
+            <p>Anyone with an active account can use this link to sign in with their email and password.</p>
             <label className="sr-only" htmlFor="partner-sign-in-url">Workspace sign-in URL</label>
             <input id="partner-sign-in-url" readOnly value={signInUrl} onFocus={event => event.target.select()}/>
             <button className="button secondary" onClick={() => copyLink(signInUrl, "partner-sign-in-url", setCopied)}><Copy size={14}/>Copy sign-in link</button>
@@ -484,7 +597,9 @@ export default function AdminAccess() {
           <thead><tr><th>Account</th><th>Change</th><th>Changed by</th><th>Time</th></tr></thead>
           <tbody>{data.audit.map(event => <tr key={event.id}>
             <td>{event.email}</td>
-            <td><strong>{event.action === "upsert" ? "Access saved" : event.action.replaceAll("_", " ")}</strong>{event.role && <small>{event.role}</small>}</td>
+            <td><strong>{event.action === "upsert" ? "Access saved" :
+              event.action === "create-with-password" ? "Account created with password" :
+              event.action === "set-password" ? "Password set" : event.action.replaceAll("_", " ")}</strong>{event.role && <small>{event.role}</small>}</td>
             <td>{event.actor}</td><td>{timestamp(event.createdAt)}</td>
           </tr>)}</tbody>
         </table></div> : <p className="admin-audit-empty">Access changes will appear here after the first account is added.</p>}
